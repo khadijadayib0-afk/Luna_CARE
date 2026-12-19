@@ -5,7 +5,7 @@ import 'dashboard_page.dart';
 import 'module_pages.dart';
 
 /// Shown in the sidebar so you can tell which version is live on Vercel.
-const appVersionLabel = 'Version 3';
+const appVersionLabel = 'Version 4';
 
 // Page number -> tabs shown on that page: (tab label, ModulePages index).
 // Pages 0-6 are in the sidebar. Page 7 (Notifications) opens from the bell
@@ -52,8 +52,19 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int selected = 0;
+  int _tab = 0;
+  bool _openAdd = false;
+  int _visit = 0; // makes every navigation build a fresh page
 
-  void _open(int page) => setState(() => selected = page);
+  /// Opens [page] at [tab]; with [openAdd] the page's "add" form opens too.
+  void _open(int page, [int tab = 0, bool openAdd = false]) {
+    setState(() {
+      selected = page;
+      _tab = tab;
+      _openAdd = openAdd;
+      _visit++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,11 +78,9 @@ class _AppShellState extends State<AppShell> {
             _Sidebar(
               selected: selected,
               onLogout: widget.onLogout,
-              onSelected: _open,
+              onSelected: (i) => _open(i),
             ),
-            Expanded(
-              child: _MainArea(selected: selected, onOpen: _open),
-            ),
+            Expanded(child: _mainArea(false)),
           ],
         ),
       );
@@ -88,9 +97,18 @@ class _AppShellState extends State<AppShell> {
           },
         ),
       ),
-      body: _MainArea(selected: selected, onOpen: _open, mobile: !tablet),
+      body: _mainArea(!tablet),
     );
   }
+
+  Widget _mainArea(bool mobile) => _MainArea(
+    selected: selected,
+    tab: _tab,
+    openAdd: _openAdd,
+    visit: _visit,
+    onOpen: _open,
+    mobile: mobile,
+  );
 }
 
 class _Sidebar extends StatelessWidget {
@@ -291,11 +309,15 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _MainArea extends StatelessWidget {
-  final int selected;
-  final ValueChanged<int> onOpen;
+  final int selected, tab, visit;
+  final bool openAdd;
+  final OpenPage onOpen;
   final bool mobile;
   const _MainArea({
     required this.selected,
+    required this.tab,
+    required this.openAdd,
+    required this.visit,
     required this.onOpen,
     this.mobile = false,
   });
@@ -333,7 +355,7 @@ class _MainArea extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'Notifications',
-                    onPressed: () => onOpen(7),
+                    onPressed: () => onOpen(7, 0, false),
                     icon: Icon(
                       selected == 7
                           ? Icons.notifications_rounded
@@ -360,7 +382,7 @@ class _MainArea extends StatelessWidget {
                 message: 'My profile & settings',
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: () => onOpen(8),
+                  onTap: () => onOpen(8, 0, false),
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
@@ -386,10 +408,15 @@ class _MainArea extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: selected == 0
-                ? const DashboardPage(key: ValueKey('dashboard'))
+                ? DashboardPage(
+                    key: ValueKey('dashboard-$visit'),
+                    onOpen: onOpen,
+                  )
                 : _TabbedPage(
-                    key: ValueKey(selected),
+                    key: ValueKey('page-$selected-$visit'),
                     tabs: _pageTabs[selected] ?? const [('Patients', 1)],
+                    initialTab: tab,
+                    openAdd: openAdd,
                   ),
           ),
         ),
@@ -400,7 +427,14 @@ class _MainArea extends StatelessWidget {
 
 class _TabbedPage extends StatefulWidget {
   final List<(String, int)> tabs;
-  const _TabbedPage({super.key, required this.tabs});
+  final int initialTab;
+  final bool openAdd;
+  const _TabbedPage({
+    super.key,
+    required this.tabs,
+    this.initialTab = 0,
+    this.openAdd = false,
+  });
 
   @override
   State<_TabbedPage> createState() => _TabbedPageState();
@@ -408,6 +442,15 @@ class _TabbedPage extends StatefulWidget {
 
 class _TabbedPageState extends State<_TabbedPage> {
   int tab = 0;
+  bool _addPending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.initialTab;
+    tab = t >= 0 && t < widget.tabs.length ? t : 0;
+    _addPending = widget.openAdd;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -442,7 +485,10 @@ class _TabbedPageState extends State<_TabbedPage> {
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
-                          onSelected: (_) => setState(() => tab = i),
+                          onSelected: (_) => setState(() {
+                            tab = i;
+                            _addPending = false;
+                          }),
                         ),
                       ),
                   ],
@@ -450,8 +496,21 @@ class _TabbedPageState extends State<_TabbedPage> {
               ),
             ),
           ),
-        Expanded(child: ModulePages(key: ValueKey(current), index: current)),
+        Expanded(
+          child: ModulePages(
+            key: ValueKey(current),
+            index: current,
+            openAddOnStart: _takeAddPending(),
+          ),
+        ),
       ],
     );
+  }
+
+  /// The "add" form opens only once, on the first page shown.
+  bool _takeAddPending() {
+    final pending = _addPending;
+    _addPending = false;
+    return pending;
   }
 }

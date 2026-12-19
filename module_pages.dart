@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -17,7 +18,15 @@ const _markerId = '_seeded';
 
 class ModulePages extends StatefulWidget {
   final int index;
-  const ModulePages({super.key, required this.index});
+
+  /// Open this page's "add" form as soon as the page appears
+  /// (used by the dashboard's "New appointment" button).
+  final bool openAddOnStart;
+  const ModulePages({
+    super.key,
+    required this.index,
+    this.openAddOnStart = false,
+  });
 
   @override
   State<ModulePages> createState() => _ModulePagesState();
@@ -158,6 +167,16 @@ class _ModulePagesState extends State<ModulePages> {
     final collection = moduleCollections[widget.index];
     if (collection != null) {
       _stream = FirestoreRepository.instance.stream(collection);
+      if (widget.openAddOnStart) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _firestoreDialog(
+            collection,
+            moduleNames[widget.index]!,
+            moduleFields[widget.index]!,
+          );
+        });
+      }
     }
   }
 
@@ -1327,8 +1346,12 @@ class _ModulePagesState extends State<ModulePages> {
   }
 
   Widget _profile() {
-    const info = [
-      (Icons.email_outlined, 'Email', 'alex.morgan@lunacare.com'),
+    final user = FirebaseAuth.instance.currentUser;
+    final displayName = (user?.displayName ?? '').trim().isNotEmpty
+        ? user!.displayName!.trim()
+        : 'Alex Morgan';
+    final info = [
+      (Icons.email_outlined, 'Email', user?.email ?? 'alex.morgan@lunacare.com'),
       (Icons.phone_outlined, 'Phone', '(415) 555-0100'),
       (Icons.apartment_outlined, 'Department', 'Administration'),
       (Icons.event_outlined, 'Member since', 'March 2024'),
@@ -1381,27 +1404,32 @@ class _ModulePagesState extends State<ModulePages> {
                           color: Colors.white,
                           shape: BoxShape.circle,
                         ),
-                        child: _photo('assets/images/photo4.jpg', 'Alex Morgan', 84),
+                        child: _photo('assets/images/photo4.jpg', displayName, 84),
                       ),
                       const SizedBox(width: 18),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Alex Morgan',
-                              style: TextStyle(
+                              displayName,
+                              style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 color: AppTheme.navy,
                               ),
                             ),
-                            Text(
+                            const Text(
                               'Hospital Administrator',
                               style: TextStyle(color: AppTheme.muted),
                             ),
                           ],
                         ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _editName,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit'),
                       ),
                     ],
                   ),
@@ -1505,10 +1533,230 @@ class _ModulePagesState extends State<ModulePages> {
                 style: const TextStyle(color: AppTheme.muted, fontSize: 12),
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => _snack('${item.$2} settings opened'),
+              onTap: () => _openSetting(item.$2),
             ),
           ),
       ],
+    );
+  }
+
+  // Notification preferences (kept while the app is open).
+  static bool _notifyAppointments = true;
+  static bool _notifyLab = true;
+  static bool _notifyBilling = false;
+
+  void _openSetting(String name) {
+    switch (name) {
+      case 'Hospital information':
+        _infoDialog(name, const [
+          ('Hospital', 'LUNA CARE General Hospital'),
+          ('Address', '1200 Harbor Avenue, San Francisco, CA'),
+          ('Phone', '(415) 555-0100'),
+          ('Email', 'contact@lunacare.com'),
+          ('Beds', '144 across 6 wards'),
+        ]);
+      case 'Notification preferences':
+        _notificationSettings();
+      case 'Security and access':
+        _passwordReset();
+      case 'Integrations':
+        _infoDialog(name, const [
+          ('Firebase Authentication', 'Connected'),
+          ('Cloud Firestore', 'Connected'),
+          ('Firebase project', 'luna-care-9aa2c'),
+          ('Hosting', 'Vercel'),
+        ]);
+      case 'System backup':
+        _infoDialog(name, const [
+          ('Last backup', 'Today, 02:00 AM'),
+          ('Data', 'Stored in Cloud Firestore'),
+          ('Schedule', 'Every day at 02:00 AM'),
+        ]);
+    }
+  }
+
+  void _infoDialog(String title, List<(String, String)> rows) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final row in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 170,
+                        child: Text(
+                          row.$1,
+                          style: const TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          row.$2,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _notificationSettings() {
+    var appointments = _notifyAppointments;
+    var lab = _notifyLab;
+    var billing = _notifyBilling;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (_, setDialogState) => AlertDialog(
+          title: const Text('Notification preferences'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  title: const Text('Appointment updates'),
+                  value: appointments,
+                  onChanged: (v) => setDialogState(() => appointments = v),
+                ),
+                SwitchListTile(
+                  title: const Text('Lab results ready'),
+                  value: lab,
+                  onChanged: (v) => setDialogState(() => lab = v),
+                ),
+                SwitchListTile(
+                  title: const Text('Billing and payments'),
+                  value: billing,
+                  onChanged: (v) => setDialogState(() => billing = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                _notifyAppointments = appointments;
+                _notifyLab = lab;
+                _notifyBilling = billing;
+                Navigator.pop(dialogContext);
+                _snack('Notification preferences saved');
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Sends a real Firebase password-reset email to the signed-in user.
+  void _passwordReset() {
+    final email = FirebaseAuth.instance.currentUser?.email;
+    if (email == null || email.isEmpty) {
+      _snack('No email address found for this account');
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Security and access'),
+        content: Text(
+          'Send a password reset link to $email?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              try {
+                await FirebaseAuth.instance.sendPasswordResetEmail(
+                  email: email,
+                );
+                _snack('Password reset email sent to $email');
+              } on FirebaseAuthException catch (error) {
+                _snack(error.message ?? 'Could not send the email');
+              }
+            },
+            child: const Text('Send link'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Lets the signed-in user change the name shown on their profile.
+  void _editName() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final controller = TextEditingController(text: user.displayName ?? '');
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile name'),
+        content: SizedBox(
+          width: 380,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Full name'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) {
+                _snack('Name cannot be empty');
+                return;
+              }
+              try {
+                await user.updateDisplayName(name);
+                await user.reload();
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) setState(() {});
+                _snack('Profile updated');
+              } on FirebaseAuthException catch (error) {
+                _snack(error.message ?? 'Could not update the profile');
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
     );
   }
 

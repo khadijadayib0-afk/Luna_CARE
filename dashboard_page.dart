@@ -3,11 +3,61 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../data/demo_data.dart';
 
+/// Opens a page of the app: (page number, tab inside the page, open "add" form).
+typedef OpenPage = void Function(int page, int tab, bool openAdd);
+
 class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
+  final OpenPage onOpen;
+  const DashboardPage({super.key, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Hospital photo behind the top of the dashboard. It fades into the
+        // normal page colour so the cards below stay easy to read.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 400,
+          child: IgnorePointer(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  'assets/images/photo1.jpg',
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.3),
+                  errorBuilder: (context, error, stack) =>
+                      const ColoredBox(color: AppTheme.navy),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xE60F2A47),
+                        Color(0xC70F2A47),
+                        Color(0x800F2A47),
+                        AppTheme.background,
+                      ],
+                      stops: [0.0, 0.45, 0.75, 1.0],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        _content(context),
+      ],
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final cross = width > 1500
         ? 4
@@ -30,22 +80,22 @@ class DashboardPage extends StatelessWidget {
                     const Text(
                       'Good morning, Alex',
                       style: TextStyle(
-                        fontSize: 24,
+                        fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.navy,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Here is what is happening at LUNA CARE today.',
-                      style: TextStyle(color: AppTheme.muted),
+                      style: TextStyle(color: Color(0xFFD5E1EE)),
                     ),
                   ],
                 ),
               ),
               if (width > 600)
                 FilledButton.icon(
-                  onPressed: () {},
+                  onPressed: () => onOpen(3, 0, true),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.blue,
                     padding: const EdgeInsets.symmetric(
@@ -66,34 +116,38 @@ class DashboardPage extends StatelessWidget {
             crossAxisSpacing: 14,
             mainAxisSpacing: 14,
             childAspectRatio: cross == 1 ? 2.5 : 1.75,
-            children: const [
+            children: [
               _MetricCard(
                 'Total patients',
                 '1,284',
                 '+8.2%',
                 Icons.people_alt_outlined,
-                Color(0xFF246BFD),
+                const Color(0xFF246BFD),
+                onTap: () => onOpen(1, 0, false),
               ),
               _MetricCard(
                 'Total doctors',
                 '48',
                 '+3.1%',
                 Icons.medical_services_outlined,
-                Color(0xFF12A594),
+                const Color(0xFF12A594),
+                onTap: () => onOpen(2, 0, false),
               ),
               _MetricCard(
                 'Appointments',
                 '156',
                 '+12.5%',
                 Icons.calendar_month_outlined,
-                Color(0xFF8B5CF6),
+                const Color(0xFF8B5CF6),
+                onTap: () => onOpen(3, 0, false),
               ),
               _MetricCard(
                 'Available beds',
                 '42',
                 '-2.4%',
                 Icons.bed_outlined,
-                Color(0xFFE99A36),
+                const Color(0xFFE99A36),
+                onTap: () => onOpen(5, 1, false),
               ),
             ],
           ),
@@ -105,16 +159,16 @@ class DashboardPage extends StatelessWidget {
                   children: [
                     const _RevenueCard(),
                     const SizedBox(height: 18),
-                    const _AppointmentsCard(),
+                    _AppointmentsCard(onOpen: onOpen),
                   ],
                 );
               }
-              return const Row(
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 6, child: _RevenueCard()),
-                  SizedBox(width: 18),
-                  Expanded(flex: 4, child: _AppointmentsCard()),
+                  const Expanded(flex: 6, child: _RevenueCard()),
+                  const SizedBox(width: 18),
+                  Expanded(flex: 4, child: _AppointmentsCard(onOpen: onOpen)),
                 ],
               );
             },
@@ -123,20 +177,20 @@ class DashboardPage extends StatelessWidget {
           LayoutBuilder(
             builder: (_, c) {
               if (c.maxWidth < 950) {
-                return const Column(
+                return Column(
                   children: [
-                    _DepartmentCard(),
-                    SizedBox(height: 18),
-                    _ActivityCard(),
+                    _DepartmentCard(onOpen: onOpen),
+                    const SizedBox(height: 18),
+                    _ActivityCard(onOpen: onOpen),
                   ],
                 );
               }
-              return const Row(
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 6, child: _DepartmentCard()),
-                  SizedBox(width: 18),
-                  Expanded(flex: 4, child: _ActivityCard()),
+                  Expanded(flex: 6, child: _DepartmentCard(onOpen: onOpen)),
+                  const SizedBox(width: 18),
+                  Expanded(flex: 4, child: _ActivityCard(onOpen: onOpen)),
                 ],
               );
             },
@@ -151,17 +205,36 @@ class _MetricCard extends StatelessWidget {
   final String title, value, change;
   final IconData icon;
   final Color color;
-  const _MetricCard(this.title, this.value, this.change, this.icon, this.color);
+  final VoidCallback? onTap;
+  const _MetricCard(
+    this.title,
+    this.value,
+    this.change,
+    this.icon,
+    this.color, {
+    this.onTap,
+  });
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.border),
+        side: const BorderSide(color: AppTheme.border),
       ),
-      child: Column(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: _body(),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -217,41 +290,78 @@ class _MetricCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
     );
   }
 }
 
-class _RevenueCard extends StatelessWidget {
+class _RevenueCard extends StatefulWidget {
   const _RevenueCard();
   @override
+  State<_RevenueCard> createState() => _RevenueCardState();
+}
+
+class _RevenueCardState extends State<_RevenueCard> {
+  // Period -> (total, change, chart points, labels under the chart).
+  static const _periods = <String, (String, String, List<double>, List<String>)>{
+    'This week': (
+      '\$84,260',
+      '+12.8%',
+      [.58, .48, .66, .55, .72, .63, .82, .68, .88, .78, .92, .84],
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    ),
+    'This month': (
+      '\$342,910',
+      '+8.4%',
+      [.42, .50, .47, .61, .58, .55, .70, .66, .74, .71, .80, .77],
+      ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+    ),
+    'This year': (
+      '\$3.86M',
+      '+15.2%',
+      [.30, .38, .45, .41, .52, .60, .58, .66, .73, .70, .84, .90],
+      ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'],
+    ),
+  };
+  String period = 'This week';
+
+  @override
   Widget build(BuildContext context) {
+    final data = _periods[period]!;
     return _Card(
       title: 'Revenue overview',
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppTheme.border),
-          borderRadius: BorderRadius.circular(8),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Choose period',
+        initialValue: period,
+        onSelected: (value) => setState(() => period = value),
+        itemBuilder: (context) => [
+          for (final p in _periods.keys)
+            PopupMenuItem<String>(value: p, child: Text(p)),
+        ],
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppTheme.border),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text('$period  ▾', style: const TextStyle(fontSize: 12)),
         ),
-        child: const Text('This week  ▾', style: TextStyle(fontSize: 12)),
       ),
       child: Column(
         children: [
-          const Row(
+          Row(
             children: [
               Text(
-                '\$84,260',
-                style: TextStyle(
+                data.$1,
+                style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.navy,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                '+12.8%',
-                style: TextStyle(
+                data.$2,
+                style: const TextStyle(
                   color: AppTheme.green,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -263,42 +373,19 @@ class _RevenueCard extends StatelessWidget {
           SizedBox(
             height: 180,
             child: CustomPaint(
-              painter: _LineChartPainter(),
+              painter: _LineChartPainter(data.$3),
               size: Size.infinite,
             ),
           ),
           const SizedBox(height: 8),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Mon',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Tue',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Wed',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Thu',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Fri',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Sat',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-              Text(
-                'Sun',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
+              for (final label in data.$4)
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                ),
             ],
           ),
         ],
@@ -308,6 +395,9 @@ class _RevenueCard extends StatelessWidget {
 }
 
 class _LineChartPainter extends CustomPainter {
+  final List<double> points;
+  const _LineChartPainter(this.points);
+
   @override
   void paint(Canvas canvas, Size size) {
     final grid = Paint()
@@ -317,7 +407,6 @@ class _LineChartPainter extends CustomPainter {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
-    final points = [.58, .48, .66, .55, .72, .63, .82, .68, .88, .78, .92, .84];
     final path = Path();
     for (var i = 0; i < points.length; i += 2) {
       final x = i / 10 * size.width;
@@ -337,23 +426,30 @@ class _LineChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
+      oldDelegate.points != points;
 }
 
 class _AppointmentsCard extends StatelessWidget {
-  const _AppointmentsCard();
+  final OpenPage onOpen;
+  const _AppointmentsCard({required this.onOpen});
   @override
   Widget build(BuildContext context) {
     return _Card(
       title: 'Upcoming appointments',
-      trailing: TextButton(onPressed: () {}, child: const Text('View all')),
+      trailing: TextButton(
+        onPressed: () => onOpen(3, 0, false),
+        child: const Text('View all'),
+      ),
       child: Column(
         children: DemoData.appointments
             .take(4)
             .map(
               (a) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _TapRow(
+                  onTap: () => onOpen(3, 0, false),
+                  child: Row(
                   children: [
                     Container(
                       width: 44,
@@ -398,6 +494,7 @@ class _AppointmentsCard extends StatelessWidget {
                     _StatusChip(a['status']!),
                   ],
                 ),
+                ),
               ),
             )
             .toList(),
@@ -407,7 +504,8 @@ class _AppointmentsCard extends StatelessWidget {
 }
 
 class _DepartmentCard extends StatelessWidget {
-  const _DepartmentCard();
+  final OpenPage onOpen;
+  const _DepartmentCard({required this.onOpen});
   @override
   Widget build(BuildContext context) {
     const departments = [
@@ -418,13 +516,18 @@ class _DepartmentCard extends StatelessWidget {
     ];
     return _Card(
       title: 'Department overview',
-      trailing: TextButton(onPressed: () {}, child: const Text('View report')),
+      trailing: TextButton(
+        onPressed: () => onOpen(6, 1, false),
+        child: const Text('View report'),
+      ),
       child: Column(
         children: departments
             .map(
               (d) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Row(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _TapRow(
+                  onTap: () => onOpen(5, 0, false),
+                  child: Row(
                   children: [
                     Container(
                       width: 38,
@@ -480,6 +583,7 @@ class _DepartmentCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                ),
               ),
             )
             .toList(),
@@ -489,7 +593,10 @@ class _DepartmentCard extends StatelessWidget {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard();
+  final OpenPage onOpen;
+  const _ActivityCard({required this.onOpen});
+  // Page and tab each activity opens (same order as the list below).
+  static const _targets = [(1, 0), (4, 1), (6, 0), (3, 0)];
   @override
   Widget build(BuildContext context) {
     const activities = [
@@ -513,20 +620,23 @@ class _ActivityCard extends StatelessWidget {
     return _Card(
       title: 'Recent activity',
       trailing: IconButton(
-        onPressed: () {},
+        tooltip: 'All notifications',
+        onPressed: () => onOpen(7, 0, false),
         icon: const Icon(Icons.more_horiz),
       ),
       child: Column(
-        children: activities
-            .map(
-              (a) => Padding(
-                padding: const EdgeInsets.only(bottom: 13),
+        children: [
+          for (var i = 0; i < activities.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _TapRow(
+                onTap: () => onOpen(_targets[i].$1, _targets[i].$2, false),
                 child: Row(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(9),
                       child: Image.asset(
-                        a[2],
+                        activities[i][2],
                         width: 42,
                         height: 42,
                         fit: BoxFit.cover,
@@ -538,14 +648,14 @@ class _ActivityCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            a[0],
+                            activities[i][0],
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
                           ),
                           Text(
-                            a[1],
+                            activities[i][1],
                             style: const TextStyle(
                               color: AppTheme.muted,
                               fontSize: 10,
@@ -554,14 +664,38 @@ class _ActivityCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppTheme.muted,
+                    ),
                   ],
                 ),
               ),
-            )
-            .toList(),
+            ),
+        ],
       ),
     );
   }
+}
+
+/// A list row that responds to clicks, with a hover/press highlight.
+class _TapRow extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  const _TapRow({required this.onTap, required this.child});
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _Card extends StatelessWidget {

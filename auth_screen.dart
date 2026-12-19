@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -16,6 +17,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool obscure = true;
   bool obscureConfirm = true;
   bool loading = false;
+  bool rememberMe = true;
   String? errorMessage;
   final formKey = GlobalKey<FormState>();
   final nameController = TextEditingController();
@@ -55,6 +57,13 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       if (isLogin) {
+        // "Remember me": stay signed in after the browser is closed, or only
+        // for this browser tab. (Only browsers support this setting.)
+        if (kIsWeb) {
+          await FirebaseAuth.instance.setPersistence(
+            rememberMe ? Persistence.LOCAL : Persistence.SESSION,
+          );
+        }
         await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: email,
           password: password,
@@ -295,14 +304,20 @@ class _AuthScreenState extends State<AuthScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () =>
+                                    setState(() => rememberMe = !rememberMe),
+                                child: Row(
                                 children: [
                                   SizedBox(
                                     width: 20,
                                     height: 20,
                                     child: Checkbox(
-                                      value: true,
-                                      onChanged: (_) {},
+                                      value: rememberMe,
+                                      onChanged: (value) => setState(
+                                        () => rememberMe = value ?? true,
+                                      ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(4),
                                       ),
@@ -314,6 +329,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     style: TextStyle(fontSize: 13),
                                   ),
                                 ],
+                              ),
                               ),
                               TextButton(
                                 onPressed: () async {
