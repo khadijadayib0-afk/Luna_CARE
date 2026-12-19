@@ -4,6 +4,45 @@ import '../core/app_theme.dart';
 import 'dashboard_page.dart';
 import 'module_pages.dart';
 
+/// Shown in the sidebar so you can tell which version is live on Vercel.
+const appVersionLabel = 'Version 3';
+
+// Page number -> tabs shown on that page: (tab label, ModulePages index).
+// Pages 0-6 are in the sidebar. Page 7 (Notifications) opens from the bell
+// icon, and page 8 (Profile & Settings) opens from the profile picture.
+const _pageTabs = <int, List<(String, int)>>{
+  1: [('Patients', 1)],
+  2: [('Doctors', 2), ('Staff', 3)],
+  3: [('Appointments', 4)],
+  4: [('Medical Records', 6), ('Laboratory', 7), ('Pharmacy', 8)],
+  5: [('Departments', 5), ('Bed Management', 10)],
+  6: [('Billing & Payments', 9), ('Reports & Analytics', 12)],
+  7: [('Notifications', 11)],
+  8: [('My Profile', 13), ('Settings', 14)],
+};
+
+const _sidebarItems = <(IconData, String)>[
+  (Icons.space_dashboard_rounded, 'Dashboard'),
+  (Icons.groups_2_rounded, 'Patients'),
+  (Icons.medical_services_rounded, 'Doctors & Staff'),
+  (Icons.calendar_month_rounded, 'Appointments'),
+  (Icons.biotech_rounded, 'Clinical'),
+  (Icons.local_hotel_rounded, 'Wards'),
+  (Icons.receipt_long_rounded, 'Billing'),
+];
+
+const _pageTitles = <int, String>{
+  0: 'Dashboard',
+  1: 'Patients',
+  2: 'Doctors & Staff',
+  3: 'Appointments',
+  4: 'Clinical',
+  5: 'Wards & Departments',
+  6: 'Billing & Reports',
+  7: 'Notifications',
+  8: 'My Account',
+};
+
 class AppShell extends StatefulWidget {
   final Future<void> Function() onLogout;
   const AppShell({super.key, required this.onLogout});
@@ -13,23 +52,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int selected = 0;
-  final items = const [
-    (Icons.dashboard_rounded, 'Dashboard'),
-    (Icons.groups_2_outlined, 'Patients'),
-    (Icons.medical_services_outlined, 'Doctors'),
-    (Icons.badge_outlined, 'Staff'),
-    (Icons.calendar_month_outlined, 'Appointments'),
-    (Icons.apartment_outlined, 'Departments'),
-    (Icons.description_outlined, 'Medical Records'),
-    (Icons.science_outlined, 'Laboratory'),
-    (Icons.medication_outlined, 'Pharmacy'),
-    (Icons.receipt_long_outlined, 'Billing & Payments'),
-    (Icons.bed_outlined, 'Bed Management'),
-    (Icons.notifications_none_outlined, 'Notifications'),
-    (Icons.analytics_outlined, 'Reports & Analytics'),
-    (Icons.person_outline, 'User Profile'),
-    (Icons.settings_outlined, 'Settings'),
-  ];
+
+  void _open(int page) => setState(() => selected = page);
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +65,12 @@ class _AppShellState extends State<AppShell> {
         body: Row(
           children: [
             _Sidebar(
-              items: items,
               selected: selected,
               onLogout: widget.onLogout,
-              onSelected: (i) => setState(() => selected = i),
+              onSelected: _open,
             ),
             Expanded(
-              child: _MainArea(selected: selected, title: items[selected].$2),
+              child: _MainArea(selected: selected, onOpen: _open),
             ),
           ],
         ),
@@ -56,33 +79,26 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       drawer: Drawer(
         child: _Sidebar(
-          items: items,
           selected: selected,
           drawerMode: true,
           onLogout: widget.onLogout,
           onSelected: (i) {
-            setState(() => selected = i);
+            _open(i);
             Navigator.pop(context);
           },
         ),
       ),
-      body: _MainArea(
-        selected: selected,
-        title: items[selected].$2,
-        mobile: !tablet,
-      ),
+      body: _MainArea(selected: selected, onOpen: _open, mobile: !tablet),
     );
   }
 }
 
 class _Sidebar extends StatelessWidget {
-  final List<(IconData, String)> items;
   final int selected;
   final bool drawerMode;
   final ValueChanged<int> onSelected;
   final Future<void> Function() onLogout;
   const _Sidebar({
-    required this.items,
     required this.selected,
     required this.onSelected,
     required this.onLogout,
@@ -92,79 +108,111 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: drawerMode ? 270 : 248,
-      color: AppTheme.navy,
+      width: drawerMode ? 270 : 252,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0F2A47), Color(0xFF0B1F36)],
+        ),
+      ),
       child: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 26),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: AppTheme.blue,
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF3B82F6), Color(0xFF12A594)],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.local_hospital_rounded,
                       color: Colors.white,
-                      size: 21,
+                      size: 23,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'LUNA CARE',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                    ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'LUNA CARE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        'Hospital Management',
+                        style: TextStyle(
+                          color: Color(0xFF8FA6BF),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(22, 0, 22, 10),
+              child: Text(
+                'MENU',
+                style: TextStyle(
+                  color: Color(0xFF6F87A0),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                ),
+              ),
+            ),
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                itemCount: items.length,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: _sidebarItems.length,
                 itemBuilder: (_, i) {
                   final active = i == selected;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: Material(
-                      color: active
-                          ? const Color(0xFF246BFD)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(9),
+                      color: active ? AppTheme.blue : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () => onSelected(i),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 11,
+                            horizontal: 14,
+                            vertical: 13,
                           ),
                           child: Row(
                             children: [
                               Icon(
-                                items[i].$1,
-                                size: 19,
+                                _sidebarItems[i].$1,
+                                size: 21,
                                 color: active
                                     ? Colors.white
-                                    : const Color(0xFFAFC0D1),
+                                    : const Color(0xFF9DB2C8),
                               ),
-                              const SizedBox(width: 11),
+                              const SizedBox(width: 13),
                               Expanded(
                                 child: Text(
-                                  items[i].$2,
+                                  _sidebarItems[i].$2,
                                   style: TextStyle(
                                     color: active
                                         ? Colors.white
                                         : const Color(0xFFD5DFEA),
-                                    fontSize: 13,
+                                    fontSize: 14,
                                     fontWeight: active
                                         ? FontWeight.w700
                                         : FontWeight.w500,
@@ -181,20 +229,20 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             Container(
-              margin: const EdgeInsets.all(12),
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFF1A3A5A),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 18,
+                  const CircleAvatar(
+                    radius: 19,
                     backgroundImage: AssetImage('assets/images/photo4.jpg'),
                   ),
-                  SizedBox(width: 9),
-                  Expanded(
+                  const SizedBox(width: 10),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -202,7 +250,7 @@ class _Sidebar extends StatelessWidget {
                           'Alex Morgan',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -210,7 +258,7 @@ class _Sidebar extends StatelessWidget {
                           'Administrator',
                           style: TextStyle(
                             color: Color(0xFFAAC0D4),
-                            fontSize: 10,
+                            fontSize: 11,
                           ),
                         ),
                       ],
@@ -222,10 +270,17 @@ class _Sidebar extends StatelessWidget {
                     icon: const Icon(
                       Icons.logout_rounded,
                       color: Colors.white70,
-                      size: 18,
+                      size: 19,
                     ),
                   ),
                 ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 4, 24, 12),
+              child: Text(
+                appVersionLabel,
+                style: TextStyle(color: Color(0xFF5E7790), fontSize: 10),
               ),
             ),
           ],
@@ -237,11 +292,11 @@ class _Sidebar extends StatelessWidget {
 
 class _MainArea extends StatelessWidget {
   final int selected;
-  final String title;
+  final ValueChanged<int> onOpen;
   final bool mobile;
   const _MainArea({
     required this.selected,
-    required this.title,
+    required this.onOpen,
     this.mobile = false,
   });
 
@@ -251,7 +306,7 @@ class _MainArea extends StatelessWidget {
       children: [
         Container(
           height: 72,
-          padding: EdgeInsets.symmetric(horizontal: mobile ? 16 : 28),
+          padding: EdgeInsets.symmetric(horizontal: mobile ? 12 : 28),
           decoration: const BoxDecoration(
             color: Colors.white,
             border: Border(bottom: BorderSide(color: AppTheme.border)),
@@ -263,28 +318,35 @@ class _MainArea extends StatelessWidget {
                   icon: const Icon(Icons.menu),
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.navy,
+              Expanded(
+                child: Text(
+                  _pageTitles[selected] ?? '',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.navy,
+                  ),
                 ),
               ),
-              const Spacer(),
-              IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
               Stack(
                 children: [
                   IconButton(
-                    onPressed: () {},
-                    icon: const Icon(Icons.notifications_none_rounded),
+                    tooltip: 'Notifications',
+                    onPressed: () => onOpen(7),
+                    icon: Icon(
+                      selected == 7
+                          ? Icons.notifications_rounded
+                          : Icons.notifications_none_rounded,
+                      color: selected == 7 ? AppTheme.blue : null,
+                    ),
                   ),
                   Positioned(
-                    right: 8,
-                    top: 8,
+                    right: 9,
+                    top: 9,
                     child: Container(
-                      width: 7,
-                      height: 7,
+                      width: 8,
+                      height: 8,
                       decoration: const BoxDecoration(
                         color: Colors.red,
                         shape: BoxShape.circle,
@@ -293,24 +355,102 @@ class _MainArea extends StatelessWidget {
                   ),
                 ],
               ),
-              if (!mobile) ...[
-                const SizedBox(width: 8),
-                const CircleAvatar(
-                  radius: 18,
-                  backgroundImage: AssetImage('assets/images/photo4.jpg'),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'My profile & settings',
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => onOpen(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: selected == 8
+                            ? AppTheme.blue
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                    child: const CircleAvatar(
+                      radius: 17,
+                      backgroundImage: AssetImage('assets/images/photo4.jpg'),
+                    ),
+                  ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
+            duration: const Duration(milliseconds: 200),
             child: selected == 0
                 ? const DashboardPage(key: ValueKey('dashboard'))
-                : ModulePages(key: ValueKey(selected), index: selected),
+                : _TabbedPage(
+                    key: ValueKey(selected),
+                    tabs: _pageTabs[selected] ?? const [('Patients', 1)],
+                  ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _TabbedPage extends StatefulWidget {
+  final List<(String, int)> tabs;
+  const _TabbedPage({super.key, required this.tabs});
+
+  @override
+  State<_TabbedPage> createState() => _TabbedPageState();
+}
+
+class _TabbedPageState extends State<_TabbedPage> {
+  int tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final pad = width < 700 ? 16.0 : 28.0;
+    final current = widget.tabs[tab].$2;
+    return Column(
+      children: [
+        if (widget.tabs.length > 1)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 18, pad, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < widget.tabs.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(widget.tabs[i].$1),
+                          selected: i == tab,
+                          showCheckmark: false,
+                          selectedColor: AppTheme.blue,
+                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                            color: i == tab ? AppTheme.blue : AppTheme.border,
+                          ),
+                          labelStyle: TextStyle(
+                            color: i == tab ? Colors.white : AppTheme.navy,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                          onSelected: (_) => setState(() => tab = i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        Expanded(child: ModulePages(key: ValueKey(current), index: current)),
       ],
     );
   }
