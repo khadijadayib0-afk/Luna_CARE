@@ -80,6 +80,7 @@ if [ -z "${APP_DIR}" ] && [ -f "${PROJECT_ROOT}/pubspec.yaml" ] && [ -f "${PROJE
   place app_theme.dart lib/core
   place firestore_repository.dart lib/data
   place demo_data.dart lib/data
+  place sample_records.dart lib/data
   for f in app_shell.dart auth_screen.dart dashboard_page.dart module_pages.dart; do place "$f" lib/screens; done
   place widget_test.dart test
   for f in index.html manifest.json favicon.png; do place "$f" web; done
