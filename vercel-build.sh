@@ -103,8 +103,15 @@ if [ ! -x "${FLUTTER_HOME}/bin/flutter" ]; then
   log "Installing Flutter ${FLUTTER_VERSION} into ${FLUTTER_HOME}"
   rm -rf "${FLUTTER_HOME}"
   mkdir -p "$(dirname "${FLUTTER_HOME}")"
-  git clone --depth 1 --branch "${FLUTTER_VERSION}" "${FLUTTER_REPO}" "${FLUTTER_HOME}" \
-    || fail "git clone of Flutter ${FLUTTER_VERSION} failed"
+  if ! git clone --depth 1 --branch "${FLUTTER_VERSION}" "${FLUTTER_REPO}" "${FLUTTER_HOME}"; then
+    # The pinned tag may not exist (e.g. a mistyped patch number). Fall back to
+    # the stable channel so the build still works; the Dart version check below
+    # still guards against an SDK that is too old for pubspec.yaml.
+    log "Flutter tag ${FLUTTER_VERSION} not found - falling back to the stable channel"
+    rm -rf "${FLUTTER_HOME}"
+    git clone --depth 1 --branch stable "${FLUTTER_REPO}" "${FLUTTER_HOME}" \
+      || fail "git clone of Flutter (${FLUTTER_VERSION} and stable) failed"
+  fi
 else
   log "Reusing Flutter SDK at ${FLUTTER_HOME}"
 fi
